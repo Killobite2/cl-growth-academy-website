@@ -4717,21 +4717,46 @@ body.photo-hero .site-header.is-scrolled {
   accent-color: var(--oxblood);
   margin: 0;
 }
-.resource-questions .btn { margin-top: var(--space-6); }
+.resource-questions .btn { margin-top: 0; }
 .resource-questions-done { margin: var(--space-5) 0 0; font-weight: 700; color: var(--ink); }
 .resource-questions-done:focus { outline: none; }
 
-/* The way past the questions. Inline-block with padding so the link is a
-   44px tap target without moving the line. */
-.resource-skip { margin: var(--space-5) 0 0; }
-.resource-skip a {
-  display: inline-block;
-  padding: var(--space-2) 0;
+/* Send and the way past the questions, on one row. The link keeps a
+   44px tap target; on a narrow phone it drops under the button. */
+.resource-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+  margin-top: var(--space-6);
+}
+.resource-skip {
+  display: inline-flex;
+  align-items: center;
   min-height: 44px;
-  line-height: 28px;
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* The thanks page is tighter than other interior pages, so the whole
+   questions box fits on a 1366x768 laptop without scrolling: a shorter
+   hero with the heading on one line, less space above the box, and a
+   wider box so the five roles sit on one row. */
+.resource-thanks .hero { padding: var(--space-6) 0 var(--space-5); }
+.resource-thanks .hero h1 { margin-top: 0; max-width: none; }
+.resource-thanks .hero .lead { margin-top: var(--space-4); padding-top: var(--space-4); }
+.resource-thanks .js-resource-questions { padding: var(--space-4) 0 var(--space-8); }
+.resource-thanks .js-resource-questions .resource-panel {
+  max-width: 960px;
+  padding: var(--space-5) var(--space-7);
+}
+.resource-thanks .js-resource-questions .resource-panel h2 { margin: 0 0 var(--space-2); }
+.resource-thanks .js-resource-questions .resource-panel > p { margin: 0; }
+.resource-thanks .resource-questions fieldset { margin-top: var(--space-4); }
+.resource-thanks .resource-questions .resource-actions { margin-top: var(--space-5); }
+@media (max-width: 700px) {
+  .resource-thanks .js-resource-questions .resource-panel { padding: var(--space-6) var(--space-5); }
 }
 
 /* The skip link and the post-send scroll land on the downloads, below

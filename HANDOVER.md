@@ -116,7 +116,8 @@ in-page TOC and the homepage engine panel are not. See the rule beside
   with three direct download buttons and no form.
 - `/resources/thanks.html`, where every sign-up lands: the two questions (role,
   business type) first, with a "Skip to your downloads" link, then every download
-  link. The downloads are never hidden or locked; after Send, a thank-you replaces the
+  link. The hero and spacing are tighter than other interior pages (`.resource-thanks`)
+  so the whole questions box fits on a 1366x768 viewport. The downloads are never hidden or locked; after Send, a thank-you replaces the
   form and the page scrolls to them. `noindex, follow`; not in the menu, footer,
   sitemap or `llms.txt`.
 - "Free resources" is in the top menu (after Blog) and the footer Company column.
@@ -184,13 +185,17 @@ only when the tab holds a ref. Saves `role` (Owner, Executive, Marketing, Intake
 enquiries, Other) and `business_type` (NDIS, Aged care, Both) to the subscription.
 
 **Notifications (Slack and email).** Every confirmed sign-up, from any form, sends
-one Slack post through `SLACK_SIGNUP_WEBHOOK_URL` (point it at #resource-signups) and
-one email through Web3Forms (same key as the contact form): first name, email,
-resource and the date (Sydney time). They are sent from `/api/subscribe` at sign-up,
-so they go out even if the visitor skips the questions. Answering the questions sends
-a second post and email with the role and business type added, for every role. The
-email goes to the address the Web3Forms key is registered to (Web3Forms has no
-per-message recipient), and its Reply-To is the subscriber. For the answers
+one Slack post through `SLACK_SIGNUP_WEBHOOK_URL` (point it at #resource-signups):
+first name, email, resource and the date (Sydney time). Sign-ups that name a resource
+(the hub, the resource pages and `newsletter.html`) also send ONE email through
+Web3Forms (same key as the contact form) with the same details; the email-only footer
+and homepage boxes send none. Both go from `/api/subscribe` at sign-up, so they go out
+even if the visitor skips the questions. Answering the questions posts a Slack
+follow-up with the role and business type, for every role, and sends no email. The
+email is not held back until the questions are answered, because for anyone who
+skips it would have to be sent by the browser as the tab closes, which is not
+reliable. The email goes to the address the Web3Forms key is registered to (Web3Forms
+has no per-message recipient), and its Reply-To is the subscriber. For the answers
 notification the email is read back from beehiiv, and the first name and resource
 too (field names matched loosely), with the values the tab kept from sign-up as the
 fallback; if beehiiv leaves either out, the log prints `[subscribe] answers
@@ -302,7 +307,8 @@ submission. Last run 18 November 2026 after round 4: 200 OK, 45 URLs.
   logic. Until then the thanks page is the only place a subscriber gets the files.
 - **Confirm the sign-up notifications live.** Sign up on a resource page and check
   that #resource-signups and the inbox each get one "New sign-up"; answer the
-  questions and check for the follow-up with role and business type. Look in the
+  questions and check that only Slack gets the follow-up with role and business type,
+  and that a footer sign-up posts to Slack and sends no email. Look in the
   Vercel logs for `Web3Forms email failed` (Web3Forms may refuse server-side sends
   on the free plan) and for `[subscribe] answers notification: beehiiv returned
   custom fields […]`, which shows the field names beehiiv actually returns.

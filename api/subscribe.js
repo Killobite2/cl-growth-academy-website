@@ -27,14 +27,25 @@
       email-only. Answers {ok:true, ref} where ref is beehiiv's subscription
       id: the browser keeps it in sessionStorage for /resources/thanks.html
       and never puts it in an address. Once beehiiv confirms, Chris is
-      told: one Slack post and one email per sign-up, sent from here so
-      they go out whether or not the visitor answers the questions.
+      told from here, so it happens whether or not the visitor answers the
+      questions: a Slack post for every sign-up, and ONE email for each
+      sign-up that names a resource (the hub, the resource pages and
+      newsletter.html). The email-only footer and homepage boxes get the
+      Slack post and no email.
+
+      The email goes at sign-up, not after the questions. Holding it until
+      the questions are answered or skipped would leave the browser to send
+      it for anyone who skips, as the tab closes, and that is not reliable:
+      a tab closed during the redirect, or a phone discarding a background
+      tab, sends nothing, and with no queue on this side the email would be
+      lost without anyone knowing.
 
    2. PROFILE (has a ref, no email). The two questions on the thanks page.
-      Saves role and business_type to the subscription, then sends a
-      follow-up Slack post and email with the answers. The page also sends
-      the first name and resource it kept from signup; the follow-up uses
-      them only when beehiiv's read-back does not include them.
+      Saves role and business_type to the subscription, then posts a
+      follow-up to Slack with the answers. No email: the sign-up's one
+      email has already gone. The page also sends the first name and
+      resource it kept from signup; the follow-up uses them only when
+      beehiiv's read-back does not include them.
 
    Notifications never decide the answer. They run only after beehiiv has
    confirmed, a failure is logged and swallowed, and the visitor gets the
@@ -257,10 +268,10 @@ async function sendEmail(payload) {
   }
 }
 
-/* One notification, to Slack and to email at once, for a sign-up or for
-   its answers. `details` holds first name, email, resource, and role and
-   business type when answered. Never throws. */
-async function notify(kind, details) {
+/* One notification for a sign-up or for its answers: always Slack, and
+   email too when `withEmail` is set. `details` holds first name, email,
+   resource, and role and business type when answered. Never throws. */
+async function notify(kind, details, withEmail) {
   var date = new Date().toLocaleString('en-AU', {
     timeZone: 'Australia/Sydney', day: 'numeric', month: 'long', year: 'numeric',
     hour: 'numeric', minute: '2-digit'
@@ -278,6 +289,8 @@ async function notify(kind, details) {
   var slackText = '*' + title + '*\n' + rows.map(function (r) {
     return r[0] + ': ' + slackSafe(r[1]);
   }).join('\n');
+
+  if (!withEmail) return postSlack(slackText);
 
   var email = {
     access_key: process.env.WEB3FORMS_ACCESS_KEY || W3F_DEFAULT_KEY,
@@ -343,7 +356,8 @@ async function signup(res, body, key, publication) {
 
   // Awaited, not fired and forgotten: a serverless function can be frozen
   // the moment it answers, and an unawaited send would be lost with it.
-  await notify('signup', { firstName: firstName, email: email, resource: resource });
+  // Email only for the forms that name a resource; see the header comment.
+  await notify('signup', { firstName: firstName, email: email, resource: resource }, !!resource);
 
   return send(res, 200, ref ? { ok: true, ref: ref } : { ok: true });
 }
@@ -397,7 +411,7 @@ async function profile(res, body, key, publication) {
     role: role,
     businessType: businessType,
     resource: resource || (RESOURCES.indexOf(sentResource) !== -1 ? sentResource : '')
-  });
+  }, false);
 
   return send(res, 200, { ok: true });
 }
