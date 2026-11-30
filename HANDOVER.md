@@ -47,7 +47,8 @@ into a file.
 |---|---|---|
 | `BEEHIIV_API_KEY` | `/api/subscribe` | every signup fails with `not_configured` |
 | `BEEHIIV_PUBLICATION_ID` | `/api/subscribe` | same |
-| `SLACK_SIGNUP_WEBHOOK_URL` | the owner alert | no alert; the answers still save, and the log says the alert was skipped |
+| `SLACK_SIGNUP_WEBHOOK_URL` | the sign-up posts to Slack (#resource-signups) | no Slack post; sign-ups and answers still save, the email still goes, and the log says the post was skipped |
+| `WEB3FORMS_ACCESS_KEY` | the sign-up email (optional) | the contact form's key in `api/subscribe.js` is used |
 
 **Forms.**
 - Contact page and the "Free growth audit" popup post to Web3Forms
@@ -113,8 +114,11 @@ in-page TOC and the homepage engine panel are not. See the rule beside
 - Ten resource pages under `/resources/`. Nine are gated: the page is open and
   readable, and the PDF comes after sign-up. Block Negative Comments is fully open,
   with three direct download buttons and no form.
-- `/resources/thanks.html`, where every sign-up lands: every download link, plus the
-  two questions (role, business type). `noindex, follow`; not in the menu, footer,
+- `/resources/thanks.html`, where every sign-up lands: the two questions (role,
+  business type) first, with a "Skip to your downloads" link, then every download
+  link. The hero and spacing are tighter than other interior pages (`.resource-thanks`)
+  so the whole questions box fits on a 1366x768 viewport. The downloads are never hidden or locked; after Send, a thank-you replaces the
+  form and the page scrolls to them. `noindex, follow`; not in the menu, footer,
   sitemap or `llms.txt`.
 - "Free resources" is in the top menu (after Blog) and the footer Company column.
 - `/resources` and `/resources/` redirect (308) to `/resources.html`, because every
@@ -180,15 +184,24 @@ It answers `{ok:true}` only once beehiiv has confirmed. It takes two kinds of re
 only when the tab holds a ref. Saves `role` (Owner, Executive, Marketing, Intake or
 enquiries, Other) and `business_type` (NDIS, Aged care, Both) to the subscription.
 
-**Owner alert.** When the role is Owner, the function posts one message to Slack
-through `SLACK_SIGNUP_WEBHOOK_URL`: first name, email, role, business type, resource
-and the date (Sydney time). Any other role posts nothing. The email is read back from
-beehiiv. The first name and resource are also read back from beehiiv (field names
-matched loosely), with the values the tab kept from sign-up as the fallback. On the
-first preview test the read-back had no first name, so if beehiiv leaves either out,
-the log prints `[subscribe] owner alert: beehiiv returned custom fields […]` with the
-field names only. A Slack failure never fails the request, because the answers are
-already saved.
+**Notifications (Slack and email).** Every confirmed sign-up, from any form, sends
+one Slack post through `SLACK_SIGNUP_WEBHOOK_URL` (point it at #resource-signups):
+first name, email, resource and the date (Sydney time). Sign-ups that name a resource
+(the hub, the resource pages and `newsletter.html`) also send ONE email through
+Web3Forms (same key as the contact form) with the same details; the email-only footer
+and homepage boxes send none. Both go from `/api/subscribe` at sign-up, so they go out
+even if the visitor skips the questions. Answering the questions posts a Slack
+follow-up with the role and business type, for every role, and sends no email. The
+email is not held back until the questions are answered, because for anyone who
+skips it would have to be sent by the browser as the tab closes, which is not
+reliable. The email goes to the address the Web3Forms key is registered to (Web3Forms
+has no per-message recipient), and its Reply-To is the subscriber. For the answers
+notification the email is read back from beehiiv, and the first name and resource
+too (field names matched loosely), with the values the tab kept from sign-up as the
+fallback; if beehiiv leaves either out, the log prints `[subscribe] answers
+notification: beehiiv returned custom fields […]` with the field names only. A Slack
+or Web3Forms failure is logged (`[subscribe] Slack post failed` / `Web3Forms email
+failed`) and never fails the request.
 
 **Testing it.** A test sign-up creates a real subscriber. Use a `+` address
 (`you+test@…`) and delete it in beehiiv afterwards.
@@ -292,10 +305,13 @@ submission. Last run 18 November 2026 after round 4: 200 OK, 45 URLs.
   in beehiiv with the twelve file links (`https://thegrowthacademy.com.au/resources/files/…`),
   including `ndis-website-checklist`, which R4-16 asks to be added to the welcome email
   logic. Until then the thanks page is the only place a subscriber gets the files.
-- **Confirm the owner alert live.** Sign up on a resource page, answer Owner, check
-  that Slack shows the first name, and look in the Vercel logs for a
-  `[subscribe] owner alert: beehiiv returned custom fields […]` line. If it appears,
-  it shows the field names beehiiv actually returns.
+- **Confirm the sign-up notifications live.** Sign up on a resource page and check
+  that #resource-signups and the inbox each get one "New sign-up"; answer the
+  questions and check that only Slack gets the follow-up with role and business type,
+  and that a footer sign-up posts to Slack and sends no email. Look in the
+  Vercel logs for `Web3Forms email failed` (Web3Forms may refuse server-side sends
+  on the free plan) and for `[subscribe] answers notification: beehiiv returned
+  custom fields […]`, which shows the field names beehiiv actually returns.
 - **GTM and GA4.** Triggers and tags for the events above, plus the two custom
   dimensions.
 - **Weekly Meta Ads Report page (R4-12).** Open Claude (Connectors, scheduled tasks,

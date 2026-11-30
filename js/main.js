@@ -860,7 +860,7 @@
 
   var RESOURCE_THANKS = '/resources/thanks.html';
   var SIGNUP_REF_KEY = 'clga_signup_ref';
-  // Carried beside the ref for the owner alert on the thanks page, in case
+  // Carried beside the ref for the answers notification on the thanks page, in case
   // beehiiv's read-back leaves them out. sessionStorage only, never a URL.
   var SIGNUP_NAME_KEY = 'clga_signup_first_name';
   var SIGNUP_RESOURCE_KEY = 'clga_signup_resource';
@@ -935,6 +935,8 @@
     var btn = form.querySelector('button[type="submit"]');
     var err = form.querySelector('.form-error');
     var done = box.querySelector('.js-resource-questions-done');
+    var intro = box.querySelector('.js-resource-questions-intro');
+    var skip = box.querySelector('.js-resource-skip');
 
     form.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -967,10 +969,14 @@
         })
         .then(function () {
           lockForm(form);
+          // The thank-you takes the form's place; nothing left to skip past
           form.hidden = true;
+          if (intro) intro.hidden = true;
+          if (skip) skip.hidden = true;
           if (done) done.hidden = false;
           // Answered once is enough for this tab
           clearSignup();
+          showDownloads();
         })
         .catch(function (e2) {
           console.warn('Answers did not save:', e2);
@@ -979,6 +985,23 @@
           if (err) err.hidden = false;
         });
     });
+  }
+
+  /* After the answers save: a moment to read the thank-you, then down to
+     the downloads. Focus follows to the heading so a keyboard or screen
+     reader user lands in the same place as everyone else; the thank-you is
+     a status region, so it is announced before focus moves. */
+  function showDownloads() {
+    var downloads = document.getElementById('downloads');
+    if (!downloads) return;
+    var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.setTimeout(function () {
+      downloads.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+      var heading = downloads.querySelector('h2');
+      if (heading) {
+        try { heading.focus({ preventScroll: true }); } catch (e) { heading.focus(); }
+      }
+    }, 900);
   }
 
   function bindWaitlistForm(form) {
