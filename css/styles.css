@@ -4706,6 +4706,35 @@ body.photo-hero .site-header.is-scrolled {
   cursor: pointer;
 }
 .resource-option:has(input:checked) { border-color: var(--oxblood); }
-.resource-option input { accent-color: var(--oxblood); margin: 0; }
+/* The site-wide input rule gives every input flex: 1 1 200px, width: 100%
+   and text-field padding. Inside a pill that let the radio grow and shove
+   any label that can wrap ("Intake or enquiries", "Aged care") away from
+   its circle and onto two lines. A radio here is its own size, always. */
+.resource-option input {
+  flex: none;
+  width: auto;
+  padding: 0;
+  accent-color: var(--oxblood);
+  margin: 0;
+}
 .resource-questions .btn { margin-top: var(--space-6); }
 .resource-questions-done { margin: var(--space-5) 0 0; font-weight: 700; color: var(--ink); }
+.resource-questions-done:focus { outline: none; }
+
+/* The way past the questions. Inline-block with padding so the link is a
+   44px tap target without moving the line. */
+.resource-skip { margin: var(--space-5) 0 0; }
+.resource-skip a {
+  display: inline-block;
+  padding: var(--space-2) 0;
+  min-height: 44px;
+  line-height: 28px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The skip link and the post-send scroll land on the downloads, below
+   the sticky header rather than under it. */
+.resource-downloads-section { scroll-margin-top: 96px; }
+.resource-downloads-section h2:focus { outline: none; }

@@ -160,33 +160,16 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </div>
 </section>
 
-<section class="reveal">
-  <div class="wrap">
-    <div class="section-head">
-      <h2>Download your resources</h2>
-    </div>
-    <ol class="resource-downloads">
-        <li><a href="files/growth-audit-checklist.pdf" download>Growth Audit Checklist</a> (PDF, 9 pages)</li>
-        <li><a href="files/linkedin-referral-outreach-sop.pdf" download>LinkedIn Referral Partner Outreach SOP</a> (PDF, 18 pages)</li>
-        <li><a href="files/block-negative-comments-meta.pdf" download>Block Negative Comments on Your Meta Ads</a> (PDF, 10 pages), <a href="files/ndis-comment-block-keywords.csv" download>the keyword list (CSV)</a> and <a href="files/ndis-comment-block-keywords-block-only.csv" download>the block-only keyword list for Meta's upload (CSV)</a></li>
-        <li><a href="files/ndis-marketing-playbook.pdf" download>NDIS Marketing Playbook</a> (PDF, 36 pages)</li>
-        <li><a href="files/ndis-linkedin-playbook.pdf" download>NDIS LinkedIn Playbook</a> (PDF, 26 pages)</li>
-        <li><a href="files/ndis-event-marketing-playbook.pdf" download>NDIS Event Marketing Playbook</a> (PDF, 25 pages)</li>
-        <li><a href="files/facebook-groups-playbook.pdf" download>Facebook Groups Playbook for NDIS Providers</a> (PDF, 19 pages)</li>
-        <li><a href="files/weekly-meta-ads-report.pdf" download>Weekly Meta Ads Report Setup Guide</a> (PDF, 11 pages)</li>
-        <li><a href="files/ndis-website-checklist.pdf" download>NDIS Provider Website Checklist</a> (PDF, 12 pages)</li>
-        <li><a href="files/enquiry-response-script.pdf" download>Enquiry Response Checklist and Call Script</a> (PDF, 11 pages)</li>
-    </ol>
-  </div>
-</section>
-
-<!-- Shown by main.js only when this tab holds a subscriber reference from a
-     signup. With no reference there is nothing to attach answers to. -->
-<section class="section-ink2 reveal js-resource-questions" hidden>
+<!-- First on the page so it is the first thing a new subscriber sees, but
+     never a gate: the downloads below are always there, and the skip link
+     jumps straight to them. Shown by main.js only when this tab holds a
+     subscriber reference from a signup. With no reference there is nothing
+     to attach answers to, and the page goes straight to the downloads. -->
+<section class="section-ink2 js-resource-questions" hidden>
   <div class="wrap">
     <div class="lead-panel resource-panel">
       <h2>Two quick questions</h2>
-      <p>So I know who's reading, tell me two things. It takes ten seconds.</p>
+      <p class="js-resource-questions-intro">So I know who's reading, tell me two things. It takes ten seconds.</p>
       <form class="resource-questions">
         <fieldset>
           <legend>What's your role?</legend>
@@ -209,8 +192,29 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <button type="submit" class="btn btn-mustard">Send</button>
         <p class="form-error" role="alert" hidden>That didn't go through. Pick an answer and try again.</p>
       </form>
-      <p class="resource-questions-done js-resource-questions-done" role="status" hidden>Thanks, got it.</p>
+      <p class="resource-skip js-resource-skip"><a href="#downloads">Skip to your downloads &darr;</a></p>
+      <p class="resource-questions-done js-resource-questions-done" role="status" tabindex="-1" hidden>Thanks, that helps. Your downloads are just below.</p>
     </div>
+  </div>
+</section>
+
+<section class="reveal resource-downloads-section" id="downloads">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 tabindex="-1">Download your resources</h2>
+    </div>
+    <ol class="resource-downloads">
+        <li><a href="files/growth-audit-checklist.pdf" download>Growth Audit Checklist</a> (PDF, 9 pages)</li>
+        <li><a href="files/linkedin-referral-outreach-sop.pdf" download>LinkedIn Referral Partner Outreach SOP</a> (PDF, 18 pages)</li>
+        <li><a href="files/block-negative-comments-meta.pdf" download>Block Negative Comments on Your Meta Ads</a> (PDF, 10 pages), <a href="files/ndis-comment-block-keywords.csv" download>the keyword list (CSV)</a> and <a href="files/ndis-comment-block-keywords-block-only.csv" download>the block-only keyword list for Meta's upload (CSV)</a></li>
+        <li><a href="files/ndis-marketing-playbook.pdf" download>NDIS Marketing Playbook</a> (PDF, 36 pages)</li>
+        <li><a href="files/ndis-linkedin-playbook.pdf" download>NDIS LinkedIn Playbook</a> (PDF, 26 pages)</li>
+        <li><a href="files/ndis-event-marketing-playbook.pdf" download>NDIS Event Marketing Playbook</a> (PDF, 25 pages)</li>
+        <li><a href="files/facebook-groups-playbook.pdf" download>Facebook Groups Playbook for NDIS Providers</a> (PDF, 19 pages)</li>
+        <li><a href="files/weekly-meta-ads-report.pdf" download>Weekly Meta Ads Report Setup Guide</a> (PDF, 11 pages)</li>
+        <li><a href="files/ndis-website-checklist.pdf" download>NDIS Provider Website Checklist</a> (PDF, 12 pages)</li>
+        <li><a href="files/enquiry-response-script.pdf" download>Enquiry Response Checklist and Call Script</a> (PDF, 11 pages)</li>
+    </ol>
   </div>
 </section>
 

@@ -6,7 +6,11 @@
    written into a file:
 
      BEEHIIV_API_KEY, BEEHIIV_PUBLICATION_ID   required, Production and Preview
-     SLACK_SIGNUP_WEBHOOK_URL                  optional, the owner alert below
+     SLACK_SIGNUP_WEBHOOK_URL                  optional, the Slack posts below
+                                               (an incoming webhook for
+                                               #resource-signups)
+     WEB3FORMS_ACCESS_KEY                      optional, overrides the key
+                                               below for the sign-up email
 
    The one rule this endpoint exists to keep: {ok:true} is returned ONLY
    when beehiiv has confirmed the request. The thing it replaced posted
@@ -22,13 +26,19 @@
       required. The footer and homepage forms send no `resource` and stay
       email-only. Answers {ok:true, ref} where ref is beehiiv's subscription
       id: the browser keeps it in sessionStorage for /resources/thanks.html
-      and never puts it in an address.
+      and never puts it in an address. Once beehiiv confirms, Chris is
+      told: one Slack post and one email per sign-up, sent from here so
+      they go out whether or not the visitor answers the questions.
 
    2. PROFILE (has a ref, no email). The two questions on the thanks page.
-      Saves role and business_type to the subscription, and when the role
-      is Owner posts one message to Slack. The page also sends the first
-      name and resource it kept from signup; the alert uses them only when
-      beehiiv's read-back does not include them.
+      Saves role and business_type to the subscription, then sends a
+      follow-up Slack post and email with the answers. The page also sends
+      the first name and resource it kept from signup; the follow-up uses
+      them only when beehiiv's read-back does not include them.
+
+   Notifications never decide the answer. They run only after beehiiv has
+   confirmed, a failure is logged and swallowed, and the visitor gets the
+   same {ok:true} either way.
 
    beehiiv custom fields used here, and they must exist on the publication
    with exactly these names: "First Name", "Last Name", "resource", "role",
@@ -71,6 +81,18 @@ const RESOURCES = [
   'enquiry-response-script',
   'newsletter'
 ];
+
+/* Web3Forms, the service the contact form already uses. Email goes to the
+   address this access key was registered with: Web3Forms has no per-message
+   recipient. The key is the contact form's, already public in contact.html
+   and js/main.js (Web3Forms keys are made for client-side use), so it is not
+   a secret; the environment variable exists only so it can be swapped. */
+const W3F_ENDPOINT = 'https://api.web3forms.com/submit';
+const W3F_DEFAULT_KEY = '20e51297-6939-43ef-94fe-527c33d09703';
+
+// Shorter than beehiiv's: the visitor is waiting on these, and a slow
+// Slack or Web3Forms costs one notification, never the sign-up.
+const NOTIFY_TIMEOUT_MS = 5000;
 
 // The thanks page's two questions, word for word from its options (R4-18).
 const ROLES = ['Owner', 'Executive', 'Marketing', 'Intake or enquiries', 'Other'];
@@ -184,42 +206,91 @@ function fieldValue(subscription, name) {
   return '';
 }
 
-/* The owner alert. Posted only for role Owner, only when the webhook is
-   configured, and never allowed to fail the request: the answers are
-   already saved in beehiiv by the time this runs, so a Slack outage costs
-   one notification, not the visitor's answers. The URL lives in the
-   environment only. */
-async function alertOwnerSignup(details) {
-  var hook = process.env.SLACK_SIGNUP_WEBHOOK_URL;
-  if (!hook) return;
-  var date = new Date().toLocaleDateString('en-AU', {
-    timeZone: 'Australia/Sydney', day: 'numeric', month: 'long', year: 'numeric'
-  });
-  var text = [
-    'New owner sign-up',
-    'First name: ' + (details.firstName || '(not given)'),
-    'Email: ' + (details.email || '(not found)'),
-    'Role: ' + details.role,
-    'Business type: ' + (details.businessType || '(not answered)'),
-    'Resource: ' + (details.resource || '(not recorded)'),
-    'Date: ' + date
-  ].join('\n');
+/* Slack reads <...> as links and mentions, so a first name of
+   "<!channel>" would ping everyone. Escape the three characters Slack
+   asks for in anything a visitor typed. */
+function slackSafe(value) {
+  return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
 
+async function postJSON(url, payload, label) {
   var controller = new AbortController();
-  var timer = setTimeout(function () { controller.abort(); }, TIMEOUT_MS);
+  var timer = setTimeout(function () { controller.abort(); }, NOTIFY_TIMEOUT_MS);
   try {
-    var r = await fetch(hook, {
+    var r = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: text }),
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(payload),
       signal: controller.signal
     });
-    if (!r.ok) console.error('[subscribe] Slack alert failed: ' + r.status);
+    var text = await r.text().catch(function () { return ''; });
+    if (!r.ok) {
+      console.error('[subscribe] ' + label + ' failed: ' + r.status + ' ' + text.slice(0, 200));
+      return false;
+    }
+    return text;
   } catch (err) {
-    console.error('[subscribe] Slack alert failed: ' + (err && err.message));
+    console.error('[subscribe] ' + label + ' failed: ' + (err && err.message));
+    return false;
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function postSlack(text) {
+  var hook = process.env.SLACK_SIGNUP_WEBHOOK_URL;
+  if (!hook) {
+    console.warn('[subscribe] SLACK_SIGNUP_WEBHOOK_URL is not set, Slack post skipped');
+    return;
+  }
+  await postJSON(hook, { text: text }, 'Slack post');
+}
+
+async function sendEmail(payload) {
+  var text = await postJSON(W3F_ENDPOINT, payload, 'Web3Forms email');
+  if (text === false) return;
+  // Web3Forms can answer 200 and still not send
+  var json = null;
+  try { json = JSON.parse(text); } catch (e) { json = null; }
+  if (!json || json.success !== true) {
+    console.error('[subscribe] Web3Forms email failed: ' + String(text).slice(0, 200));
+  }
+}
+
+/* One notification, to Slack and to email at once, for a sign-up or for
+   its answers. `details` holds first name, email, resource, and role and
+   business type when answered. Never throws. */
+async function notify(kind, details) {
+  var date = new Date().toLocaleString('en-AU', {
+    timeZone: 'Australia/Sydney', day: 'numeric', month: 'long', year: 'numeric',
+    hour: 'numeric', minute: '2-digit'
+  });
+  var title = kind === 'answers' ? 'Sign-up answered the two questions' : 'New sign-up';
+  var rows = [
+    ['First name', details.firstName || '(not given)'],
+    ['Email', details.email || '(not found)'],
+    ['Resource', details.resource || '(none: footer or homepage newsletter form)']
+  ];
+  if (details.role) rows.push(['Role', details.role]);
+  if (details.businessType) rows.push(['Business type', details.businessType]);
+  rows.push(['Date', date]);
+
+  var slackText = '*' + title + '*\n' + rows.map(function (r) {
+    return r[0] + ': ' + slackSafe(r[1]);
+  }).join('\n');
+
+  var email = {
+    access_key: process.env.WEB3FORMS_ACCESS_KEY || W3F_DEFAULT_KEY,
+    subject: title + ': ' + (details.firstName || details.email || 'someone') +
+      (details.resource ? ' (' + details.resource + ')' : ''),
+    from_name: 'CL Growth Academy website'
+  };
+  rows.forEach(function (r) { email[r[0]] = r[1]; });
+  // Web3Forms makes `email` the Reply-To, so Chris can answer the
+  // subscriber straight from the notification.
+  if (details.email) email.email = details.email;
+
+  await Promise.all([postSlack(slackText), sendEmail(email)]);
 }
 
 async function signup(res, body, key, publication) {
@@ -266,10 +337,15 @@ async function signup(res, body, key, publication) {
   try {
     var json = await beehiiv('POST', '/' + encodeURIComponent(publication) + '/subscriptions', key, payload);
     var ref = json && json.data && typeof json.data.id === 'string' && REF_RE.test(json.data.id) ? json.data.id : '';
-    return send(res, 200, ref ? { ok: true, ref: ref } : { ok: true });
   } catch (err) {
     return failed(res, err);
   }
+
+  // Awaited, not fired and forgotten: a serverless function can be frozen
+  // the moment it answers, and an unawaited send would be lost with it.
+  await notify('signup', { firstName: firstName, email: email, resource: resource });
+
+  return send(res, 200, ref ? { ok: true, ref: ref } : { ok: true });
 }
 
 async function profile(res, body, key, publication) {
@@ -293,39 +369,35 @@ async function profile(res, body, key, publication) {
     return failed(res, err);
   }
 
-  if (role === 'Owner' && !process.env.SLACK_SIGNUP_WEBHOOK_URL) {
-    console.warn('[subscribe] SLACK_SIGNUP_WEBHOOK_URL is not set, owner alert skipped');
-  } else if (role === 'Owner') {
-    /* The email always comes back from beehiiv. The first name and resource
-       come from beehiiv when it returns them, and otherwise from what this
-       tab sent at signup, which the page carries beside the ref in
-       sessionStorage (never in an address). Those two only ever reach the
-       Slack message, never beehiiv, so a value edited in the browser can
-       mislabel one alert and nothing else. */
-    var subscription = null;
-    try {
-      var json = await beehiiv('GET', path + '?expand%5B%5D=custom_fields', key);
-      subscription = json && json.data;
-    } catch (err) {
-      console.error('[subscribe] could not read the subscription for the owner alert: ' + err.message);
-    }
-    var firstName = fieldValue(subscription, 'First Name');
-    var resource = fieldValue(subscription, 'resource');
-    if (subscription && (!firstName || !resource)) {
-      // Field names only, never values, so the log holds no personal data
-      var names = ((subscription.custom_fields) || []).map(function (f) { return f && f.name; });
-      console.warn('[subscribe] owner alert: beehiiv returned custom fields ' + JSON.stringify(names) +
-        (firstName ? '' : ', no first name') + (resource ? '' : ', no resource') + '; using the values from signup');
-    }
-    var sentResource = clean(body.resource, 64);
-    await alertOwnerSignup({
-      firstName: firstName || clean(body.first_name, 80),
-      email: subscription && subscription.email,
-      role: role,
-      businessType: businessType,
-      resource: resource || (RESOURCES.indexOf(sentResource) !== -1 ? sentResource : '')
-    });
+  /* The email always comes back from beehiiv. The first name and resource
+     come from beehiiv when it returns them, and otherwise from what this
+     tab sent at signup, which the page carries beside the ref in
+     sessionStorage (never in an address). Those two only ever reach the
+     notification, never beehiiv, so a value edited in the browser can
+     mislabel one notification and nothing else. */
+  var subscription = null;
+  try {
+    var json = await beehiiv('GET', path + '?expand%5B%5D=custom_fields', key);
+    subscription = json && json.data;
+  } catch (err) {
+    console.error('[subscribe] could not read the subscription for the notification: ' + err.message);
   }
+  var firstName = fieldValue(subscription, 'First Name');
+  var resource = fieldValue(subscription, 'resource');
+  if (subscription && (!firstName || !resource)) {
+    // Field names only, never values, so the log holds no personal data
+    var names = ((subscription.custom_fields) || []).map(function (f) { return f && f.name; });
+    console.warn('[subscribe] answers notification: beehiiv returned custom fields ' + JSON.stringify(names) +
+      (firstName ? '' : ', no first name') + (resource ? '' : ', no resource') + '; using the values from signup');
+  }
+  var sentResource = clean(body.resource, 64);
+  await notify('answers', {
+    firstName: firstName || clean(body.first_name, 80),
+    email: subscription && subscription.email,
+    role: role,
+    businessType: businessType,
+    resource: resource || (RESOURCES.indexOf(sentResource) !== -1 ? sentResource : '')
+  });
 
   return send(res, 200, { ok: true });
 }
