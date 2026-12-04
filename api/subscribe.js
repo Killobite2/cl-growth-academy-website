@@ -11,6 +11,11 @@
                                                #resource-signups)
      WEB3FORMS_ACCESS_KEY                      optional, overrides the key
                                                below for the sign-up email
+     TURNSTILE_SECRET_KEY                      required in Production; every
+                                               sign-up is refused without it
+     KV_REST_API_URL, KV_REST_API_TOKEN        optional, Upstash Redis for the
+     (or UPSTASH_REDIS_REST_URL/_TOKEN)        per-IP limit; without them the
+                                               limit is per instance only
 
    The one rule this endpoint exists to keep: {ok:true} is returned ONLY
    when beehiiv has confirmed the request. The thing it replaced posted
@@ -47,6 +52,22 @@
       resource it kept from signup; the follow-up uses them only when
       beehiiv's read-back does not include them.
 
+   Spam protection, on SIGNUP only, in this order, and all of it before
+   beehiiv, Slack or Web3Forms is called:
+     1. the honeypot (`botcheck`), as before;
+     2. time on form: the page asks this endpoint for a signed start time
+        (GET) when someone starts on a form and sends it back with the
+        sign-up. Under MIN_FORM_MS old, or forged, is refused. The page
+        waits out the remainder itself, so a person is never refused for it;
+     3. Cloudflare Turnstile: the token is verified with Cloudflare's
+        siteverify, server side, and anything but success is refused;
+     4. a per-IP limit of SIGNUPS_PER_HOUR, counted once Turnstile passes.
+   Production uses TURNSTILE_SECRET_KEY. Every other deployment (Vercel
+   previews, local runs) uses Cloudflare's always-pass TEST secret, because
+   the real site key only runs on the production hostname; the page picks
+   the matching test site key by hostname. A test token is refused in
+   Production, so the test pair is no way around the check there.
+
    Notifications never decide the answer. They run only after beehiiv has
    confirmed, a failure is logged and swallowed, and the visitor gets the
    same {ok:true} either way.
@@ -61,6 +82,19 @@
    ServerResponse and nothing else. */
 
 const BEEHIIV_API = 'https://api.beehiiv.com/v2/publications';
+const crypto = require('crypto');
+
+// ---- Spam protection (see the header comment) ----
+const TURNSTILE_VERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+// Cloudflare's published always-pass test secret, for non-production only
+const TURNSTILE_TEST_SECRET = '1x0000000000000000000000000000000AA';
+// The hostnames a production token may have been issued on
+const PRODUCTION_HOSTS = ['thegrowthacademy.com.au', 'www.thegrowthacademy.com.au'];
+const MIN_FORM_MS = 3000;
+// A start time older than this is refused too, so one cannot be harvested
+// and reused for days. The page fetches a fresh one when it gets close.
+const MAX_FORM_MS = 6 * 60 * 60 * 1000;
+const SIGNUPS_PER_HOUR = 5;
 
 // Long enough for real addresses, short enough that nobody can post a
 // novel at the endpoint. The RFC maximum for an address is 254.
@@ -306,7 +340,136 @@ async function notify(kind, details, withEmail) {
   await Promise.all([postSlack(slackText), sendEmail(email)]);
 }
 
-async function signup(res, body, key, publication) {
+function isProduction() {
+  return process.env.VERCEL_ENV === 'production';
+}
+
+function turnstileSecret() {
+  return isProduction() ? process.env.TURNSTILE_SECRET_KEY : TURNSTILE_TEST_SECRET;
+}
+
+/* The visitor's IP. On Vercel, x-real-ip and x-forwarded-for are set by
+   Vercel's edge, which overwrites whatever the client sent. */
+function clientIp(req) {
+  var h = req.headers || {};
+  var ip = h['x-real-ip'] || String(h['x-forwarded-for'] || '').split(',')[0].trim() ||
+    (req.socket && req.socket.remoteAddress) || '';
+  return String(ip).slice(0, 64);
+}
+
+/* The signed start time. HMAC over the server's own clock, keyed off the
+   Turnstile secret so there is no second secret to manage. On previews that
+   secret is Cloudflare's public test one, so a preview's start time can be
+   forged; Production's cannot. */
+function timerKey() {
+  return crypto.createHash('sha256').update('form-timer:' + (turnstileSecret() || '')).digest();
+}
+
+function signStart(ms) {
+  var t = String(ms);
+  var sig = crypto.createHmac('sha256', timerKey()).update(t).digest('base64url');
+  return t + '.' + sig;
+}
+
+// Milliseconds since the signed start, or -1 if it is missing or forged
+function formAge(started) {
+  var m = /^(\d{10,16})\.([A-Za-z0-9_-]{43})$/.exec(String(started || ''));
+  if (!m) return -1;
+  var want = Buffer.from(signStart(Number(m[1])).split('.')[1]);
+  var got = Buffer.from(m[2]);
+  if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return -1;
+  return Date.now() - Number(m[1]);
+}
+
+/* Cloudflare siteverify. Resolves true only on success, and in Production
+   only for a token issued on the production hostname. */
+async function verifyTurnstile(token, ip) {
+  var secret = turnstileSecret();
+  if (!secret) {
+    console.error('[subscribe] TURNSTILE_SECRET_KEY is not set, sign-up refused');
+    return 'not_configured';
+  }
+  if (!token || typeof token !== 'string' || token.length > 2048) return 'missing';
+  var form = new URLSearchParams();
+  form.set('secret', secret);
+  form.set('response', token);
+  if (ip) form.set('remoteip', ip);
+  var controller = new AbortController();
+  var timer = setTimeout(function () { controller.abort(); }, TIMEOUT_MS);
+  try {
+    var r = await fetch(TURNSTILE_VERIFY, { method: 'POST', body: form, signal: controller.signal });
+    var json = await r.json().catch(function () { return null; });
+    if (!json || json.success !== true) {
+      console.warn('[subscribe] Turnstile refused: ' + JSON.stringify(json && json['error-codes']));
+      return 'failed';
+    }
+    if (isProduction() && PRODUCTION_HOSTS.indexOf(json.hostname) === -1) {
+      console.warn('[subscribe] Turnstile token from an unexpected hostname: ' + String(json.hostname).slice(0, 100));
+      return 'failed';
+    }
+    return 'ok';
+  } catch (err) {
+    console.error('[subscribe] Turnstile verify failed: ' + (err && err.message));
+    return 'unavailable';
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* Per-IP limit, a fixed one-hour window from the first sign-up. Upstash
+   Redis (Vercel Marketplace) when configured, so every instance shares one
+   count. Without it, a count in this instance's memory: Vercel runs several
+   instances and recycles them, so that is a speed bump, not a limit, and
+   the log says so once. If Redis itself fails, the sign-up is let through:
+   a real person is not turned away because a counter is down. Only a hash
+   of the IP is stored. */
+var memoryCounts = new Map();
+var warnedNoRedis = false;
+
+async function overLimit(ip) {
+  if (!ip) return false;
+  var key = 'signup-ip:' + crypto.createHash('sha256').update(ip).digest('hex').slice(0, 32);
+  var url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+  var token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+
+  if (url && token) {
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, NOTIFY_TIMEOUT_MS);
+    try {
+      var r = await fetch(url.replace(/\/$/, '') + '/pipeline', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify([['INCR', key], ['EXPIRE', key, 3600, 'NX']]),
+        signal: controller.signal
+      });
+      var json = await r.json().catch(function () { return null; });
+      var count = json && json[0] && Number(json[0].result);
+      if (!r.ok || !count) throw new Error('status ' + r.status);
+      return count > SIGNUPS_PER_HOUR;
+    } catch (err) {
+      console.error('[subscribe] rate limit store failed, sign-up allowed: ' + (err && err.message));
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  if (!warnedNoRedis) {
+    warnedNoRedis = true;
+    console.warn('[subscribe] no Redis configured: the per-IP limit is per instance only');
+  }
+  var now = Date.now();
+  var entry = memoryCounts.get(key);
+  if (!entry || now - entry.start > 3600 * 1000) entry = { start: now, count: 0 };
+  entry.count += 1;
+  memoryCounts.set(key, entry);
+  if (memoryCounts.size > 5000) {
+    memoryCounts.forEach(function (v, k) { if (now - v.start > 3600 * 1000) memoryCounts.delete(k); });
+  }
+  return entry.count > SIGNUPS_PER_HOUR;
+}
+
+async function signup(req, res, body, key, publication) {
   var email = clean(body.email, MAX_EMAIL);
   if (!email || !EMAIL_RE.test(email)) {
     return send(res, 400, { ok: false, error: 'invalid_email' });
@@ -323,6 +486,23 @@ async function signup(res, body, key, publication) {
   // forms name none and collect no name, and keep working without one.
   if (resource && !firstName) {
     return send(res, 400, { ok: false, error: 'missing_first_name' });
+  }
+
+  // Spam protection: time on form, Turnstile, then the per-IP limit
+  var age = formAge(body.started);
+  if (age < 0) return send(res, 400, { ok: false, error: 'bad_request' });
+  if (age < MIN_FORM_MS) return send(res, 400, { ok: false, error: 'too_fast' });
+  if (age > MAX_FORM_MS) return send(res, 400, { ok: false, error: 'form_expired' });
+
+  var ip = clientIp(req);
+  var check = await verifyTurnstile(body.turnstile, ip);
+  if (check === 'not_configured') return send(res, 500, { ok: false, error: 'not_configured' });
+  if (check === 'unavailable') return send(res, 504, { ok: false, error: 'verification_unavailable' });
+  if (check !== 'ok') return send(res, 403, { ok: false, error: 'verification_failed' });
+
+  if (await overLimit(ip)) {
+    console.warn('[subscribe] per-IP limit reached, sign-up refused');
+    return send(res, 429, { ok: false, error: 'rate_limited' });
   }
 
   var payload = {
@@ -417,8 +597,12 @@ async function profile(res, body, key, publication) {
 }
 
 module.exports = async function handler(req, res) {
+  // GET hands out a signed start time for the time-on-form check
+  if (req.method === 'GET') {
+    return send(res, 200, { ok: true, started: signStart(Date.now()) });
+  }
   if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
+    res.setHeader('Allow', 'GET, POST');
     return send(res, 405, { ok: false, error: 'method_not_allowed' });
   }
 
@@ -448,5 +632,5 @@ module.exports = async function handler(req, res) {
   // A profile update carries the ref and no email; everything else is a
   // signup, and a signup with no email is refused inside signup().
   if (body.ref && !body.email) return profile(res, body, key, publication);
-  return signup(res, body, key, publication);
+  return signup(req, res, body, key, publication);
 };
