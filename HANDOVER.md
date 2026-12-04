@@ -49,6 +49,8 @@ into a file.
 | `BEEHIIV_PUBLICATION_ID` | `/api/subscribe` | same |
 | `SLACK_SIGNUP_WEBHOOK_URL` | the sign-up posts to Slack (#resource-signups) | no Slack post; sign-ups and answers still save, the email still goes, and the log says the post was skipped |
 | `WEB3FORMS_ACCESS_KEY` | the sign-up email (optional) | the contact form's key in `api/subscribe.js` is used |
+| `TURNSTILE_SECRET_KEY` | Turnstile check on sign-ups, **Production only** | **every sign-up in Production is refused** (`not_configured`). Previews and local runs ignore it and use Cloudflare's test secret |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL`, `_TOKEN`) | the per-IP sign-up limit | the limit is counted per function instance only, so it is a speed bump, not a limit; the log says so once per instance |
 
 **Forms.**
 - Contact page and the "Free growth audit" popup post to Web3Forms
@@ -56,7 +58,12 @@ into a file.
   only shows once Web3Forms confirms; a failure shows the direct email and phone.
   Honeypot field: `botcheck`. Do not change the contact form's submit handler.
 - Every newsletter and resource form posts to `/api/subscribe`. See "Sign-ups and
-  `/api/subscribe`" below.
+  `/api/subscribe`" below, and "Spam protection on sign-ups".
+- The two enquiry forms (contact page and the popup) have the honeypot only, no
+  Turnstile. They post straight from the browser to Web3Forms, so a Turnstile token
+  could not be checked server side without routing them through a new endpoint and
+  changing the contact form's submit handler, and a widget nobody verifies stops
+  nothing.
 - The resource forms and both forms on `newsletter.html` carry the opt-in line
   ("By signing up, you agree to receive my weekly newsletter and occasional marketing
   emails from CL Growth Academy. Unsubscribe any time. I never share your email.
@@ -206,6 +213,41 @@ failed`) and never fails the request.
 **Testing it.** A test sign-up creates a real subscriber. Use a `+` address
 (`you+test@…`) and delete it in beehiiv afterwards.
 
+### Spam protection on sign-ups
+
+Every sign-up (a request with an email) is checked in this order, before beehiiv,
+Slack or Web3Forms is called. The thanks-page answers are not sign-ups and skip it.
+
+1. **Honeypot** (`botcheck`), as before: 400 `rejected`.
+2. **Time on form.** When someone first focuses or taps a sign-up form, the page asks
+   `GET /api/subscribe` for a start time, signed with an HMAC keyed off the Turnstile
+   secret. Under 3 seconds old: 400 `too_fast`. Forged or missing: 400 `bad_request`.
+   Over 6 hours: 400 `form_expired`. The page waits out whatever is left of the 3
+   seconds before it sends, so a person is never refused for being quick.
+3. **Cloudflare Turnstile**, Managed mode, verified server side with siteverify.
+   Anything but success: 403 `verification_failed`; Cloudflare unreachable: 504.
+   In Production the token must also have been issued on `thegrowthacademy.com.au`
+   or `www.`.
+4. **Per IP: 5 sign-ups an hour**, counted once Turnstile passes. The 6th: 429
+   `rate_limited`, and the form says to try later. Stored in Upstash Redis when
+   configured (only a hash of the IP); if Redis errors, the sign-up goes through.
+
+**The widget.** `appearance: 'interaction-only'`, so it is invisible unless Cloudflare
+wants a click, and only then takes up room under the fields (`.form-turnstile`). Light
+theme on the cream panels, dark on the footer. `size: 'flexible'` (full form width,
+300px minimum); forms narrower than 300px (320px-wide phones) get `compact`. The
+Turnstile script loads only once someone touches a form, so ordinary page views never
+call Cloudflare.
+
+**Keys.** The site key is in `js/main.js` (`TURNSTILE_SITE_KEY`) and is used only on
+the production hostname; it does not run anywhere else (Cloudflare error 110200).
+Every other hostname, Vercel previews included, uses Cloudflare's always-pass test
+pair: site key `1x00000000000000000000AA`, secret `1x0000000000000000000000000000000AA`
+(chosen by `VERCEL_ENV`). A test token is refused in Production. Managed mode is a
+setting on the widget in the Cloudflare dashboard, not in the code. Changing the
+secret invalidates start times already handed out; the page fetches a new one on
+the next try.
+
 ---
 
 ## GA4 events
@@ -312,6 +354,14 @@ submission. Last run 18 November 2026 after round 4: 200 OK, 45 URLs.
   Vercel logs for `Web3Forms email failed` (Web3Forms may refuse server-side sends
   on the free plan) and for `[subscribe] answers notification: beehiiv returned
   custom fields […]`, which shows the field names beehiiv actually returns.
+- **Before merging Turnstile: set `TURNSTILE_SECRET_KEY` in Vercel (Production).**
+  Without it every production sign-up is refused. Check the widget in Cloudflare is
+  Managed mode with `thegrowthacademy.com.au` (and `www.` if used) as hostnames.
+- **Per-IP limit store.** Add Upstash Redis from the Vercel Marketplace (free tier) to
+  this project, Production and Preview, so the limit is shared across instances. It
+  sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`, which the code already reads.
+- **Privacy policy.** Sign-up forms now load Cloudflare Turnstile, which processes the
+  visitor's IP and browser signals. Add it alongside Web3Forms and Slack.
 - **GTM and GA4.** Triggers and tags for the events above, plus the two custom
   dimensions.
 - **Weekly Meta Ads Report page (R4-12).** Open Claude (Connectors, scheduled tasks,

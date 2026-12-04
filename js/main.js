@@ -765,8 +765,161 @@
      else keeps the form's own failure line, with Chris's email in it. */
   var SIGNUP_ERRORS = {
     missing_first_name: 'Please add your first name.',
-    invalid_email: 'Please check your email address.'
+    invalid_email: 'Please check your email address.',
+    rate_limited: 'Too many sign-ups from this connection in the last hour. Please try again later.'
   };
+
+  /* ---- Spam protection for sign-ups ----
+
+     Every form that posts to /api/subscribe sends two extra things, and the
+     endpoint refuses a sign-up without them (see api/subscribe.js):
+
+     - a Cloudflare Turnstile token, Managed mode. appearance
+       'interaction-only' keeps the widget invisible unless Cloudflare wants
+       a click, and only then does it take up room (.form-turnstile.is-visible);
+     - a signed start time from GET /api/subscribe. The endpoint refuses a
+       sign-up under three seconds old, so the page waits out whatever is
+       left before sending. A person is never refused for being quick.
+
+     Nothing loads until someone starts on a form (first focus or tap), so
+     a page view never calls Cloudflare and the footer form on every page
+     costs nothing until it is used.
+
+     The real site key only runs on the production hostname. Everywhere
+     else (Vercel previews, local runs) the page uses Cloudflare's
+     always-pass TEST key, and the endpoint uses the matching test secret
+     outside Production. A test token is refused in Production. */
+  var TURNSTILE_HOSTS = ['thegrowthacademy.com.au', 'www.thegrowthacademy.com.au'];
+  var TURNSTILE_SITE_KEY = TURNSTILE_HOSTS.indexOf(window.location.hostname) !== -1
+    ? '0x4AAAAAAGfHg0es-I2sUfRi'
+    : '1x00000000000000000000AA';
+  var MIN_FORM_MS = 3000;
+  // The endpoint refuses a start time over six hours old; fetch a new one first
+  var START_MAX_AGE_MS = 5 * 60 * 60 * 1000;
+  var turnstileLoad = null;
+
+  function codeError(code) {
+    var e = new Error(code);
+    e.code = code;
+    return e;
+  }
+
+  function loadTurnstile() {
+    if (turnstileLoad) return turnstileLoad;
+    turnstileLoad = new Promise(function (resolve, reject) {
+      if (window.turnstile) { resolve(window.turnstile); return; }
+      window.__clgaTurnstileReady = function () { resolve(window.turnstile); };
+      var s = document.createElement('script');
+      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__clgaTurnstileReady';
+      s.async = true;
+      s.onerror = function () {
+        turnstileLoad = null; // a later attempt may get through
+        reject(new Error('Turnstile did not load'));
+      };
+      document.head.appendChild(s);
+    });
+    return turnstileLoad;
+  }
+
+  function fetchStart(g) {
+    g.startPromise = fetch('/api/subscribe', { headers: { Accept: 'application/json' }, cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.started) {
+          g.started = j.started;
+          g.startedAt = Date.now();
+        }
+      })
+      .catch(function () { /* readyToSend reports it */ });
+    return g.startPromise;
+  }
+
+  function renderWidget(form, g) {
+    loadTurnstile().then(function (ts) {
+      if (g.widgetId != null) return;
+      g.widgetId = ts.render(g.box, {
+        sitekey: TURNSTILE_SITE_KEY,
+        action: 'signup',
+        appearance: 'interaction-only',
+        // 'flexible' fills the form but cannot go under 300px; the narrowest
+        // phones get the compact widget (150px wide, taller) instead
+        size: form.clientWidth < 300 ? 'compact' : 'flexible',
+        // Light on the cream panels, dark on the footer and dark sections
+        theme: form.closest('.lead-panel, .section-paper') ? 'light' : 'dark',
+        callback: function (token) { g.token = token; g.error = false; },
+        'expired-callback': function () { g.token = ''; },
+        'error-callback': function () { g.error = true; },
+        'before-interactive-callback': function () { g.box.classList.add('is-visible'); },
+        'after-interactive-callback': function () { g.box.classList.remove('is-visible'); }
+      });
+    }).catch(function () { g.error = true; });
+  }
+
+  // Started on first touch of the form, and safe to call again
+  function guardFor(form) {
+    if (form._guard) return form._guard;
+    var g = form._guard = { started: '', startedAt: 0, token: '', widgetId: null, error: false, box: null };
+    fetchStart(g);
+    g.box = document.createElement('div');
+    g.box.className = 'form-turnstile';
+    var anchor = form.querySelector('.form-error');
+    form.insertBefore(g.box, anchor && anchor.parentNode === form ? anchor : null);
+    renderWidget(form, g);
+    return g;
+  }
+
+  /* Resolves once there is a token, giving up after 20 seconds, or 8 once
+     Turnstile has reported an error, unless the widget is asking the
+     visitor to click, in which case it waits for them. */
+  function waitForToken(form, g) {
+    if (g.token) return Promise.resolve();
+    // A blocked script gets another chance at the moment it matters
+    if (g.error && g.widgetId == null) renderWidget(form, g);
+    return new Promise(function (resolve, reject) {
+      var waited = 0;
+      var iv = window.setInterval(function () {
+        waited += 250;
+        if (g.token) { window.clearInterval(iv); resolve(); return; }
+        var asking = g.box.classList.contains('is-visible');
+        if ((!asking && (waited >= 20000 || (g.error && waited >= 8000))) || waited >= 180000) {
+          window.clearInterval(iv);
+          reject(codeError('verification_failed'));
+        }
+      }, 250);
+    });
+  }
+
+  function readyToSend(form) {
+    var g = guardFor(form);
+    var fresh = g.started && Date.now() - g.startedAt < START_MAX_AGE_MS;
+    return (fresh ? Promise.resolve() : g.startPromise.then(function () {
+      return g.started && Date.now() - g.startedAt < START_MAX_AGE_MS ? null : fetchStart(g);
+    }))
+      .then(function () {
+        if (!g.started) throw codeError('verification_unavailable');
+        return waitForToken(form, g);
+      })
+      .then(function () {
+        // A little over the endpoint's minimum, measured from when the start
+        // time arrived, which is never earlier than when it was signed
+        var left = MIN_FORM_MS + 300 - (Date.now() - g.startedAt);
+        return new Promise(function (r) { window.setTimeout(r, Math.max(0, left)); });
+      })
+      .then(function () { return { started: g.started, turnstile: g.token }; });
+  }
+
+  // A token is single-use: after any send, get a new one for a retry.
+  // A refused start time (expired, or signed before the secret changed) is
+  // dropped too, so the retry asks for a new one instead of resending it.
+  function spendToken(form, code) {
+    var g = form._guard;
+    if (!g) return;
+    g.token = '';
+    if (code === 'bad_request' || code === 'form_expired') g.started = '';
+    if (window.turnstile && g.widgetId != null) {
+      try { window.turnstile.reset(g.widgetId); } catch (e) { /* re-rendered on next send */ }
+    }
+  }
 
   function subscribe(form) {
     var btn = form.querySelector('button[type="submit"]');
@@ -820,11 +973,16 @@
     var resource = resourceField ? resourceField.value : '';
     if (resource) body.resource = resource;
 
-    fetch(form.action, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(body)
-    })
+    readyToSend(form)
+      .then(function (guard) {
+        body.started = guard.started;
+        body.turnstile = guard.turnstile;
+        return fetch(form.action, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify(body)
+        });
+      })
       .then(function (res) {
         return res.json().catch(function () { return null; }).then(function (json) {
           // Both have to agree. A 200 carrying ok:false is still a failure,
@@ -844,6 +1002,7 @@
       })
       .catch(function (e) {
         console.warn('Subscription did not go through:', e);
+        spendToken(form, e && e.code);
         fail(e && e.code);
       });
   }
@@ -1022,6 +1181,10 @@
     }
 
     if (form.action.indexOf('/api/subscribe') !== -1) {
+      // The spam check starts when someone starts on the form
+      var prime = function () { guardFor(form); };
+      form.addEventListener('focusin', prime, { once: true });
+      form.addEventListener('pointerdown', prime, { once: true });
       form.addEventListener('submit', function (e) {
         e.preventDefault();
         subscribe(form);

@@ -4673,6 +4673,12 @@ body.photo-hero .site-header.is-scrolled {
   max-width: 68ch;
 }
 
+/* Cloudflare Turnstile on the sign-up forms. Invisible ('interaction-only')
+   unless Cloudflare asks for a click; only then does it take up room.
+   'flexible' size fills the form's width, 300px at the least. */
+.form-turnstile { max-width: 100%; }
+.form-turnstile.is-visible { margin-top: var(--space-4); }
+
 /* /resources/thanks.html */
 .resource-downloads { margin: 0; padding-left: var(--space-5); }
 .resource-downloads li { margin-bottom: var(--space-3); }
