@@ -998,6 +998,7 @@
       .then(function (json) {
         if (pill) pill.classList.add('is-submitted');
         lockForm(form);
+        rememberSignedUp();
         if (resource) completeResourceSignup(resource, json.ref, body.first_name || '');
       })
       .catch(function (e) {
@@ -1381,6 +1382,28 @@
     }
   }
 
+  /* A confirmed sign-up, from any form on the site, in this browser. Unlike
+     the dismissal above this is localStorage and never expires: someone
+     already on the list should not be offered it again on a later visit. */
+  var SIGNED_UP_KEY = 'clga_signed_up';
+
+  function signedUp() {
+    try {
+      return !!window.localStorage.getItem(SIGNED_UP_KEY);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function rememberSignedUp() {
+    try {
+      window.localStorage.setItem(SIGNED_UP_KEY, '1');
+    } catch (e) { /* private mode: the nudge may show again, nothing worse */ }
+    // Signed up from the footer while the nudge was showing: take it away
+    var open = document.querySelector('.nudge');
+    if (open && open.parentNode) open.parentNode.removeChild(open);
+  }
+
   function rememberNudgeDismissed() {
     try {
       window.sessionStorage.setItem(NUDGE_KEY, '1');
@@ -1390,10 +1413,14 @@
   function initNewsletterNudge() {
     // Pointless on the page it is advertising
     if (document.body.classList.contains('newsletter-page')) return;
-    if (nudgeDismissed()) return;
+    // Nor on the thanks page, where everyone has just signed up
+    if (document.querySelector('.resource-thanks')) return;
+    if (nudgeDismissed() || signedUp()) return;
 
     window.setTimeout(function () {
       if (document.querySelector('.nudge')) return;
+      // A sign-up in the three seconds before it was due
+      if (signedUp()) return;
 
       var el = document.createElement('aside');
       el.className = 'nudge';
