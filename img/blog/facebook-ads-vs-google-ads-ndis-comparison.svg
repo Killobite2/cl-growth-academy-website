@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1156" role="img" aria-label="">
+  <!-- Article figure for blog/facebook-ads-vs-google-ads-ndis.html: the
+       Google Ads vs Facebook and Instagram ads table as two equal paper
+       columns, same size and weight for both, no ticks or crosses. Text
+       matches the table on the page. Drawn for an ink surface.
+
+       Palette hardcoded because an img-loaded SVG cannot read the page's
+       :root tokens. Generic font stack because the page's fonts do not
+       load inside an img-loaded SVG. -->
+  <rect width="800" height="1156" fill="#1A1310"/>
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="32" y="30" width="360" height="54" rx="6" fill="#9E2D24"/>
+    <text x="212" y="65" text-anchor="middle" font-size="21" font-weight="700" fill="#F2DFA8">Google Ads</text>
+    <rect x="408" y="30" width="360" height="54" rx="6" fill="#9E2D24"/>
+    <text x="588" y="65" text-anchor="middle" font-size="21" font-weight="700" fill="#F2DFA8">Facebook and Instagram ads</text>
+    <text x="32" y="121" font-size="15" font-weight="700" fill="#F2DFA8" letter-spacing="0.6">WHERE IT WORKS IN THE FUNNEL</text>
+    <rect x="32" y="131" width="360" height="68" rx="6" fill="#F2EADB"/>
+    <text x="46" y="159" font-size="17" fill="#1A1310">The bottom: people ready to enquire</text>
+    <rect x="408" y="131" width="360" height="68" rx="6" fill="#F2EADB"/>
+    <text x="422" y="159" font-size="17" fill="#1A1310">Every stage, from first look to</text>
+    <text x="422" y="182" font-size="17" fill="#1A1310">enquiry</text>
+    <text x="32" y="234" font-size="15" font-weight="700" fill="#F2DFA8" letter-spacing="0.6">WHO SEES IT</text>
+    <rect x="32" y="244" width="360" height="68" rx="6" fill="#F2EADB"/>
+    <text x="46" y="272" font-size="17" fill="#1A1310">People searching for your service now</text>
+    <rect x="408" y="244" width="360" height="68" rx="6" fill="#F2EADB"/>
+    <text x="422" y="272" font-size="17" fill="#1A1310">Families, carers and coordinators in</text>
+    <text x="422" y="295" font-size="17" fill="#1A1310">your area, searching or not</text>
+    <text x="32" y="347" font-size="15" font-weight="700" fill="#F2DFA8" letter-spacing="0.6">WHAT DECIDES WHO SEES IT</text>
+    <rect x="32" y="357" width="360" height="68" rx="6" fill="#F2EADB"/>
+    <text x="46" y="385" font-size="17" fill="#1A1310">The search terms you bid on</text>
+    <rect x="408" y="357" width="360" height="68" rx="6" fill="#F2EADB"/>
+    <text x="422" y="385" font-size="17" fill="#1A1310">Your location radius, the age range</text>
+    <text x="422" y="408" font-size="17" fill="#1A1310">and the ads themselves</text>
+    <text x="32" y="460" font-size="15" font-weight="700" fill="#F2DFA8" letter-spacing="0.6">WHEN ENQUIRIES START</text>
+    <rect x="32" y="470" width="360" height="114" rx="6" fill="#F2EADB"/>
+    <text x="46" y="498" font-size="17" fill="#1A1310">Clicks start once people search and</text>
+    <text x="46" y="521" font-size="17" fill="#1A1310">your ad is in the auction. Enquiries</text>
+    <text x="46" y="544" font-size="17" fill="#1A1310">depend on search volume, budget and</text>
+    <text x="46" y="567" font-size="17" fill="#1A1310">the landing page</text>
+    <rect x="408" y="470" width="360" height="114" rx="6" fill="#F2EADB"/>
+    <text x="422" y="498" font-size="17" fill="#1A1310">Can be within 24 hours, fastest with</text>
+    <text x="422" y="521" font-size="17" fill="#1A1310">a lead form</text>
+    <text x="32" y="619" font-size="15" font-weight="700" fill="#F2DFA8" letter-spacing="0.6">STARTING AD SPEND</text>
+    <rect x="32" y="629" width="360" height="68" rx="6" fill="#F2EADB"/>
+    <text x="46" y="657" font-size="17" fill="#1A1310">$30 to $50 a day regional, $50 to $80</text>
+    <text x="46" y="680" font-size="17" fill="#1A1310">metro</text>
+    <rect x="408" y="629" width="360" height="68" rx="6" fill="#F2EADB"/>
+    <text x="422" y="657" font-size="17" fill="#1A1310">$1,000 a month</text>
+    <text x="32" y="732" font-size="15" font-weight="700" fill="#F2DFA8" letter-spacing="0.6">COST OF A GENUINE ENQUIRY</text>
+    <rect x="32" y="742" width="360" height="45" rx="6" fill="#F2EADB"/>
+    <text x="46" y="770" font-size="17" fill="#1A1310">$50 to $150</text>
+    <rect x="408" y="742" width="360" height="45" rx="6" fill="#F2EADB"/>
+    <text x="422" y="770" font-size="17" fill="#1A1310">$50 to $200, depending on the service</text>
+    <text x="32" y="822" font-size="15" font-weight="700" fill="#F2DFA8" letter-spacing="0.6">WHAT IT NEEDS FROM YOU</text>
+    <rect x="32" y="832" width="360" height="68" rx="6" fill="#F2EADB"/>
+    <text x="46" y="860" font-size="17" fill="#1A1310">Search volume, and a page for each</text>
+    <text x="46" y="883" font-size="17" fill="#1A1310">service or home</text>
+    <rect x="408" y="832" width="360" height="68" rx="6" fill="#F2EADB"/>
+    <text x="422" y="860" font-size="17" fill="#1A1310">Real photos and video of your team,</text>
+    <text x="422" y="883" font-size="17" fill="#1A1310">and fresh ads every few weeks</text>
+    <text x="32" y="935" font-size="15" font-weight="700" fill="#F2DFA8" letter-spacing="0.6">RETARGETING</text>
+    <rect x="32" y="945" width="360" height="68" rx="6" fill="#F2EADB"/>
+    <text x="46" y="973" font-size="17" fill="#1A1310">Not available to disability providers</text>
+    <text x="46" y="996" font-size="17" fill="#1A1310">inside Google Ads</text>
+    <rect x="408" y="945" width="360" height="68" rx="6" fill="#F2EADB"/>
+    <text x="422" y="973" font-size="17" fill="#1A1310">Available, with consent for website</text>
+    <text x="422" y="996" font-size="17" fill="#1A1310">visitors</text>
+    <text x="32" y="1048" font-size="15" font-weight="700" fill="#F2DFA8" letter-spacing="0.6">WHERE THE MONEY LEAKS</text>
+    <rect x="32" y="1058" width="360" height="68" rx="6" fill="#F2EADB"/>
+    <text x="46" y="1086" font-size="17" fill="#1A1310">Clicks from job seekers, students and</text>
+    <text x="46" y="1109" font-size="17" fill="#1A1310">the wrong state</text>
+    <rect x="408" y="1058" width="360" height="68" rx="6" fill="#F2EADB"/>
+    <text x="422" y="1086" font-size="17" fill="#1A1310">Cheap enquiries that never become</text>
+    <text x="422" y="1109" font-size="17" fill="#1A1310">clients</text>
+  </g>
+</svg>

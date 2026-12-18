@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" role="img" aria-label="">
+  <!-- Hero for blog/facebook-ads-vs-google-ads-ndis.html, also its blog card.
+       One funnel in paper on ink. Facebook and Instagram run down its full
+       length, Google sits at the narrow bottom, and an oxblood arrow loops
+       from the bottom back to the top, labelled Retarget. 3:2 to match the
+       hero plates on the other posts.
+
+       Palette hardcoded because an img-loaded SVG is a separate document
+       and cannot read the page's :root tokens. Generic font stack because
+       the page's fonts do not load inside an img-loaded SVG. -->
+  <rect width="900" height="600" fill="#1A1310"/>
+
+  <text x="60" y="78" font-family="Helvetica, Arial, sans-serif" font-size="38" font-weight="700" fill="#F2EADB">One funnel, two channels</text>
+
+  <!-- The funnel -->
+  <path d="M170 130 H650 L452 500 H368 Z" fill="#F2EADB"/>
+
+  <!-- Facebook and Instagram, the full length -->
+  <text x="410" y="178" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#1A1310">Facebook and Instagram</text>
+  <text x="410" y="210" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="19" fill="#1A1310">first look to enquiry</text>
+  <line x1="410" y1="232" x2="410" y2="420" stroke="#1A1310" stroke-width="5"/>
+  <path d="M396 410 L410 436 L424 410 Z" fill="#1A1310"/>
+
+  <!-- Google, at the narrow bottom -->
+  <rect x="340" y="448" width="140" height="64" rx="10" fill="#F2DFA8" stroke="#1A1310" stroke-width="4"/>
+  <text x="410" y="490" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#1A1310">Google</text>
+
+  <!-- Retarget: bottom back to the top -->
+  <path d="M484 500 C 640 560, 800 520, 800 330 C 800 190, 760 120, 676 124" fill="none" stroke="#9E2D24" stroke-width="12" stroke-linecap="round"/>
+  <path d="M690 104 L656 125 L692 146 Z" fill="#9E2D24"/>
+  <rect x="716" y="300" width="148" height="50" rx="25" fill="#9E2D24"/>
+  <text x="790" y="333" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="23" font-weight="700" fill="#F2DFA8">Retarget</text>
+</svg>
