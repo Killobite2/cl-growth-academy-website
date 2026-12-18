@@ -1,17 +1,18 @@
-# Handover: 18 November 2026
+# Handover: 18 December 2026
 
-Where the site stands after round 4, how it is set up, and what is waiting on whom.
+Where the site stands after round 5, how it is set up, and what is waiting on whom.
 This file is in `.vercelignore`, so it is never deployed.
 
 ---
 
-## Read this first: round 4 is live
+## Read this first: round 5 is live
 
 | Round | Branch | Live | Content files |
 |---|---|---|---|
 | 2 | `round-2-2026-11` | 6 November 2026 | `_round2-content/` |
 | 3 | worked on `main` | 9 November 2026 (checked 10 November) | `_round3-content/` |
 | 4 | `round-4-2026-11` | 18 November 2026 | `_round4-content/` |
+| 5 | `round-5-2026-12` | 18 December 2026 | `_round5-content/` |
 
 Every content folder is in `.gitignore` and `.vercelignore`, so none of them is ever
 committed or deployed. Each commit names the task it covers, so `git log` reads as
@@ -316,6 +317,40 @@ Also in round 4:
 - **Listings.** 45 URLs in `sitemap.xml`, all dated 17 November 2026; a Resources
   section in `llms.txt`.
 
+## What round 5 added (18 December 2026)
+
+| Page | Source |
+|---|---|
+| `/blog/facebook-ads-vs-google-ads-ndis.html`, with three graphics in `img/blog/` | R5-01 |
+
+Also in round 5:
+- **Trims and links (R5-02).** The Google or Facebook sections in the Google Ads post
+  (section 05) and the Facebook ads guide (section 12) are cut to a short answer and a
+  link to the new post. Links also added on `/ndis-marketing/ads.html` (a new FAQ),
+  `/ndis-marketing/social-ads.html` (visible FAQ only) and the clients guide. The new
+  post has a card at the top of `/blog.html`, a line in `llms.txt`, a sitemap entry,
+  and replaces the "Social media for NDIS providers" card in both posts' Other posts.
+- **Timing claims (R5-02 section 7).** "What to expect" on the Google Ads and social
+  ads service pages and the clients guide now say enquiry speed depends on campaign
+  type, search volume and budget, and that a campaign is judged after 20 to 50
+  enquiries, not after a month or three months.
+- **Google Ads service page (R5-03).** Title "Google Ads for NDIS Providers, Managed"
+  and H1 "Google Ads for NDIS providers"; the post's button now reads "See how I run
+  Google Ads for NDIS providers". Menu label and breadcrumb stay "NDIS Google Ads".
+- **Hub aimed at "ndis marketing agency" (R5-03).** New title, descriptions and H1, an
+  intro line about the founder and specialist team, a first FAQ "What does an NDIS
+  marketing agency do?", and the agency post links to it as "NDIS marketing agency".
+- **Wording (R5-03).** Four lines fixed on the LinkedIn, Managed Growth, social media
+  post and strategy post pages; the two em-dash comments removed from `index.html`
+  and `how-we-help.html`. No em-dash is left in any HTML file.
+- **Listings.** 46 URLs in `sitemap.xml`.
+- **Dates.** The two ads service pages have no dateModified (their Service schema
+  does not take one), so only their sitemap lastmod moved to 18 December 2026.
+- **`tools/faqschema.py`.** Do not re-run it as it stands: it rebuilds FAQ schema from
+  the visible answers and would copy the visible-only sentence on
+  `/ndis-marketing/social-ads.html` into its schema. The hub's new FAQ was added to
+  the schema by hand.
+
 ---
 
 ## IndexNow
@@ -336,7 +371,7 @@ $s=[xml](Invoke-WebRequest 'https://thegrowthacademy.com.au/sitemap.xml' -UseBas
 ```
 
 Run it only after the deploy is live: IndexNow fetches the key file to check the
-submission. Last run 18 November 2026 after round 4: 200 OK, 45 URLs.
+submission. Last run 18 December 2026 after round 5: 200 OK, 46 URLs.
 
 ---
 
@@ -377,6 +412,18 @@ submission. Last run 18 November 2026 after round 4: 200 OK, 45 URLs.
   the site.
 
 ## Open questions with Chris
+
+Flagged in round 5 for round 6: these lines still say to judge paid ads over three
+months, which conflicts with the new "judge it after 20 to 50 enquiries" rule:
+- `/ndis-marketing/` FAQ "How much should an NDIS provider spend on marketing?"
+  (visible and JSON-LD): "enough to test one paid channel properly for three months".
+- `/blog/key-areas-for-business-growth.html`: "I run a test like that for 3 months"
+  and "Paid channels then need a test of around 3 months, reviewed weekly, before you
+  judge them" (the second also in its FAQ JSON-LD).
+- `/blog/ndis-facebook-ads-guide.html` lead: "send people to a page on your own
+  website first and test Facebook lead forms alongside it". Not a timing line, but
+  worth checking against the new post's "decide or test both".
+
 
 Raised in round 4. Dreau is checking with Chris (18 November 2026); nothing below has
 been changed.
