@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="">
+  <!-- Article figure for blog/facebook-ads-vs-google-ads-ndis.html: the
+       three jobs when running both channels, as three stacked bands. The
+       retargeting band is oxblood to match the Retarget arrow in the hero.
+       Drawn for a paper surface.
+
+       Palette hardcoded because an img-loaded SVG cannot read the page's
+       :root tokens. Generic font stack because the page's fonts do not
+       load inside an img-loaded SVG. -->
+  <rect width="800" height="500" fill="#1A1310"/>
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="40" width="720" height="124" rx="8" fill="#F2EADB"/>
+    <text x="96" y="122" text-anchor="middle" font-size="54" font-weight="700" fill="#9E2D24">1</text>
+    <text x="150" y="112" font-size="27" font-weight="700" fill="#1A1310">Facebook and Instagram build the funnel</text>
+    <rect x="40" y="180" width="720" height="124" rx="8" fill="#F2EADB"/>
+    <text x="96" y="262" text-anchor="middle" font-size="54" font-weight="700" fill="#9E2D24">2</text>
+    <text x="150" y="252" font-size="27" font-weight="700" fill="#1A1310">Google works the bottom</text>
+    <rect x="40" y="320" width="720" height="124" rx="8" fill="#9E2D24"/>
+    <text x="96" y="402" text-anchor="middle" font-size="54" font-weight="700" fill="#F2DFA8">3</text>
+    <text x="150" y="392" font-size="27" font-weight="700" fill="#F2DFA8">Retargeting brings them back</text>
+  </g>
+</svg>
